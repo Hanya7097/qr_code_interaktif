@@ -1,0 +1,65 @@
+@font-face {font-family: Tabler; src: url("tabler.woff2") format("woff2"); font-display: block;}
+.ti {font-family: Tabler; display: inline-block; font-style: normal; font-weight: 400; line-height: 1;}
+.ti-dental:before {
+  content: "\f025";
+}
+.ti-sparkles:before {
+  content: "\f6d7";
+}
+.ti-qrcode:before {
+  content: "\eb11";
+}
+.ti-heart:before {
+  content: "\eabe";
+}
+.ti-player-play:before {
+  content: "\ed46";
+}
+.ti-arrow-right:before {
+  content: "\ea1f";
+}
+.ti-clock:before {
+  content: "\ea70";
+}
+.ti-device-mobile:before {
+  content: "\ea8a";
+}
+.ti-heart-handshake:before {
+  content: "\f0f3";
+}
+.ti-clipboard-list:before {
+  content: "\ea6d";
+}
+.ti-book-2:before {
+  content: "\efc5";
+}
+.ti-circle-check:before {
+  content: "\ea67";
+}
+.ti-lock:before {
+  content: "\eae2";
+}
+.ti-chevron-down:before {
+  content: "\ea5f";
+}
+.ti-arrow-left:before {
+  content: "\ea19";
+}
+.ti-download:before {
+  content: "\ea96";
+}
+.ti-x:before {
+  content: "\eb55";
+}
+.ti-droplet:before {
+  content: "\ea97";
+}
+.ti-stethoscope:before {
+  content: "\edbe";
+}
+.ti-apple:before {
+  content: "\ef21";
+}
+.ti-shield-check:before {
+  content: "\eb22";
+}
