@@ -1,7 +1,10 @@
 "use strict";
 
 const byId = (id) => document.getElementById(id);
-const storageKey = "senyum-ibu-v1";
+const modulus = new URL(window.location.href).searchParams.get("admin") || "";
+const registrationAvailable = RecordCrypto.available() && RecordCrypto.keyPattern.test(modulus);
+const storageKey = registrationAvailable ? "senyum-ibu-participant-v1:" + modulus : "";
+let adminPublicKey;
 const materialIds = new Set(topics.map(({ id }) => id));
 const total = questions.length;
 
@@ -12,14 +15,14 @@ function newSession() {
     code: Array.from(random, (byte) => byte.toString(16).padStart(2, "0")).join(""),
     pre: Array(total).fill(null),
     post: Array(total).fill(null),
-    consented: false,
+    registration: "",
+    receipt: "",
     preFinished: false,
     postFinished: false,
     readTopics: [],
     closingSeen: false,
     videoFinished: false,
     practiced: false,
-    version: 2,
   };
 }
 
@@ -30,15 +33,16 @@ function validAnswers(answers) {
 }
 
 function loadSession() {
+  if (!storageKey) return newSession();
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved && /^[a-f0-9]{12}$/.test(saved.code) && validAnswers(saved.pre) && validAnswers(saved.post)) {
+    if (saved && /^[a-f0-9]{12}$/.test(saved.code) && typeof saved.registration === "string" && saved.registration && validAnswers(saved.pre) && validAnswers(saved.post)) {
       const preFinished = saved.preFinished === true && !saved.pre.includes(null);
-      const postFinished = preFinished && saved.postFinished === true && !saved.post.includes(null);
-      const version = saved.version === 2 || !saved.pre.some(answer => answer !== null) ? 2 : 1;
+      const receipt = typeof saved.receipt === "string" ? saved.receipt : "";
+      const postFinished = preFinished && saved.postFinished === true && receipt.startsWith("SI1:") && !saved.post.includes(null);
       return {
-        code: saved.code, pre: saved.pre, post: saved.post, preFinished, postFinished, version,
-        consented: saved.consented === true,
+        code: saved.code, pre: saved.pre, post: saved.post, preFinished, postFinished, receipt,
+        registration: saved.registration,
         closingSeen: preFinished && (saved.closingSeen === true || postFinished),
         readTopics: Array.isArray(saved.readTopics) ? [...new Set(saved.readTopics.filter((id) => materialIds.has(id)))] : [],
         videoFinished: saved.videoFinished === true,
@@ -52,27 +56,21 @@ function loadSession() {
 }
 
 let session = loadSession();
-let storageAvailable = true;
+let finishing = false;
 let stage = "pre";
 let position = 0;
 
 function saveSession() {
+  if (!storageKey) return;
   try {
     localStorage.setItem(storageKey, JSON.stringify(session));
   } catch {
-    storageAvailable = false;
+    // A storage-disabled browser can complete the current visit without reload.
   }
 }
 
 function completedMaterial() {
   return session.preFinished && topicsFinished() && session.closingSeen && session.videoFinished && session.practiced;
-}
-
-function storageLabel() {
-  const note = document.querySelector(".storage-note");
-  note.textContent = storageAvailable
-    ? "Jawaban disimpan di browser ini dan dapat diunduh setelah posttest."
-    : "Browser ini tidak dapat menyimpan jawaban. Tetap buka halaman hingga Ibu mengunduh hasil.";
 }
 
 const educationRoutes = new Set(["materi", "penutup", "video"]);
@@ -82,6 +80,7 @@ function topicsFinished() {
 }
 
 function nextRoute() {
+  if (!session.registration) return "daftar";
   if (session.postFinished) return "hasil";
   if (!session.preFinished) return "pretest";
   if (!topicsFinished()) return "materi";
@@ -90,7 +89,9 @@ function nextRoute() {
 }
 
 function accessibleRoute(route) {
-  if (route === "pretest") return nextRoute();
+  if (route === "" || route === "alur") return route;
+  if (!session.registration) return "daftar";
+  if (route === "pretest" || route === "daftar") return nextRoute();
   if (educationRoutes.has(route)) {
     if (!session.preFinished) return "pretest";
     if (!topicsFinished()) return "materi";
@@ -105,20 +106,21 @@ function updateProgress() {
   const ready = completedMaterial();
   const route = nextRoute();
   const labels = {
+    daftar: "Daftar Sekarang",
     pretest: session.pre.some(answer => answer !== null) ? "Lanjutkan Pretest" : "Mulai Pretest",
     materi: "Lanjut ke Materi",
     penutup: "Lanjut ke Penutup",
     video: "Lanjut ke Video dan Latihan",
     posttest: "Mulai Posttest",
-    hasil: "Lihat Hasil",
+    hasil: "Buka Kode Pengiriman",
   };
   byId("start").querySelector("span").textContent = labels[route];
-  byId("pre-link").textContent = session.preFinished ? "Lanjutkan kegiatan" : "Buka pretest";
+  byId("pre-link").textContent = session.registration ? "Lanjutkan kegiatan" : "Mulai pendaftaran";
   byId("post-link").disabled = !ready && !session.postFinished;
-  byId("post-link").textContent = session.postFinished ? "Lihat hasil" : ready ? "Buka posttest" : "Posttest terkunci";
+  byId("post-link").textContent = session.postFinished ? "Buka kode pengiriman" : ready ? "Buka posttest" : "Posttest terkunci";
   byId("open-closing").disabled = !topicsFinished();
   byId("lesson-post").disabled = !ready && !session.postFinished;
-  byId("lesson-post").firstChild.textContent = session.postFinished ? "Lihat Hasil " : "Mulai Posttest ";
+  byId("lesson-post").firstChild.textContent = session.postFinished ? "Buka Kode Pengiriman " : "Mulai Posttest ";
   byId("topic-status").textContent = `${session.readTopics.length} dari ${topics.length} topik sudah dibaca.`;
   byId("video-status").textContent = session.videoFinished ? "Materi video selesai." : "";
   byId("read-video").disabled = session.videoFinished;
@@ -136,7 +138,7 @@ function updateProgress() {
 }
 
 function show(view) {
-  for (const id of ["home", "quiz", "result", "intervention"]) byId(id).hidden = id !== view;
+  for (const id of ["home", "registration", "quiz", "result", "intervention"]) byId(id).hidden = id !== view;
 }
 
 function go(requested, { replace = false, focus = true } = {}) {
@@ -150,7 +152,11 @@ function go(requested, { replace = false, focus = true } = {}) {
 
   if (route !== "video") byId("education-video").pause();
   updateProgress();
-  if (route === "pretest" || route === "posttest") {
+  if (route === "daftar") {
+    show("registration");
+    window.scrollTo(0, 0);
+    if (focus) byId("registration-title").focus();
+  } else if (route === "pretest" || route === "posttest") {
     openQuiz(route === "pretest" ? "pre" : "post", focus);
   } else if (educationRoutes.has(route)) {
     const titles = {
@@ -184,8 +190,6 @@ function openQuiz(nextStage, focus) {
   position = firstMissing < 0 ? total - 1 : firstMissing;
   byId("quiz-stage").textContent = stage === "pre" ? "LANGKAH 1 · PRETEST" : "LANGKAH 3 · POSTTEST";
   byId("quiz-title").textContent = stage === "pre" ? "Pretest" : "Posttest";
-  byId("consent").checked = session.consented;
-  byId("answer-fieldset").disabled = stage === "pre" && !session.consented;
   show("quiz");
   renderQuestion();
   window.scrollTo(0, 0);
@@ -198,7 +202,6 @@ function updateAnswerCount() {
 
 function renderQuestion(focus = false) {
   const question = questions[position];
-  byId("study-note").hidden = stage !== "pre" || (session.consented && position > 0);
   byId("question").textContent = question.prompt;
   byId("progress-text").textContent = `Soal ${position + 1} dari ${total}`;
   byId("quiz-progress").value = position + 1;
@@ -223,68 +226,63 @@ function renderQuestion(focus = false) {
   if (focus) byId("question").focus();
 }
 
-function score(answers) {
-  return answers.reduce((points, answer, index) => points + Number(answer === questions[index].answer), 0);
+async function getAdminKey() {
+  if (!adminPublicKey) adminPublicKey = await RecordCrypto.publicKey(modulus);
+  return adminPublicKey;
 }
 
-function category(points) {
-  const percent = points * 100 / total;
-  if (percent >= 76) return "Baik";
-  if (percent >= 56) return "Cukup";
-  return "Kurang";
-}
+const registrationForm = byId("registration-form");
+registrationForm.hidden = !registrationAvailable;
+byId("registration-unavailable").hidden = registrationAvailable;
+byId("registration-unavailable").textContent = RecordCrypto.available()
+  ? "Pindai QR pendaftaran terbaru dari admin untuk mengisi formulir."
+  : "Buka situs dengan HTTPS agar pendaftaran dapat dienkripsi.";
 
-function resultCard(label, points) {
-  const card = document.createElement("div");
-  card.className = "score";
-  const title = document.createElement("span");
-  const value = document.createElement("strong");
-  const level = document.createElement("span");
-  title.textContent = label;
-  value.textContent = `${points}/${total}`;
-  level.textContent = `${points * 100 / total}% · ${category(points)}`;
-  card.append(title, value, level);
-  return card;
-}
+registrationForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!registrationAvailable || session.registration) return;
+  const name = byId("participant-name").value.trim();
+  const weeks = Number(byId("gestational-weeks").value);
+  if (!name || name.length > 100 || !Number.isInteger(weeks) || weeks < 1 || weeks > 45) {
+    byId("registration-error").textContent = "Isi nama dan usia kandungan dalam minggu (1–45).";
+    return;
+  }
+  if (!byId("consent").checked) return;
+
+  const current = session;
+  byId("register").disabled = true;
+  byId("registration-error").textContent = "";
+  try {
+    current.registration = await RecordCrypto.encrypt({ code: current.code, name, weeks }, await getAdminKey());
+    registrationForm.reset();
+    saveSession();
+    go("pretest", { replace: true });
+  } catch {
+    byId("registration-error").textContent = "Pendaftaran belum tersimpan. Buka QR terbaru atau coba lagi.";
+  } finally {
+    byId("register").disabled = false;
+  }
+});
 
 function showResult(focus) {
-  const pre = score(session.pre);
-  const post = score(session.post);
-  const change = post - pre;
-  const difference = change === 0
-    ? "Skor Ibu sama dengan skor pretest."
-    : `Skor Ibu ${change > 0 ? "naik" : "turun"} ${Math.abs(change)} poin dari pretest.`;
-  byId("result-title").textContent = "Hasil Belajar Ibu";
-  byId("result-intro").textContent = "Ibu telah menyelesaikan pretest, edukasi, dan posttest.";
-  byId("scores").replaceChildren(resultCard("Pretest", pre), resultCard("Posttest", post));
-  byId("score-change").textContent = difference;
-  byId("session-code").textContent = "Kode sesi: " + session.code;
-  storageLabel();
+  byId("receipt-code").value = session.receipt;
+  byId("share-receipt").hidden = typeof navigator.share !== "function";
+  byId("receipt-status").textContent = "";
   show("result");
   window.scrollTo(0, 0);
   if (focus) byId("result-title").focus();
 }
 
-byId("consent").addEventListener("change", (event) => {
-  session.consented = event.target.checked;
-  byId("answer-fieldset").disabled = !session.consented;
-  byId("quiz-error").textContent = "";
-  saveSession();
-});
-
 byId("choices").addEventListener("change", (event) => {
+  if (finishing) return;
   session[stage][position] = Number(event.target.value);
   saveSession();
   byId("quiz-error").textContent = "";
   updateAnswerCount();
 });
-byId("quiz-form").addEventListener("submit", (event) => {
+byId("quiz-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (stage === "pre" && !session.consented) {
-    byId("quiz-error").textContent = "Konfirmasikan kesediaan Ibu sebelum menjawab pretest.";
-    byId("consent").focus();
-    return;
-  }
+  if (finishing) return;
   if (session[stage][position] === null) {
     byId("quiz-error").textContent = "Pilih jawaban sebelum melanjutkan.";
     byId("choices").querySelector("input").focus();
@@ -302,10 +300,34 @@ byId("quiz-form").addEventListener("submit", (event) => {
     byId("quiz-error").textContent = "Lengkapi jawaban untuk semua pertanyaan.";
     return;
   }
-  if (stage === "pre") session.preFinished = true;
-  else session.postFinished = true;
-  saveSession();
-  go(stage === "pre" ? "materi" : "hasil", { replace: true });
+  if (stage === "pre") {
+    session.preFinished = true;
+    saveSession();
+    go("materi", { replace: true });
+    return;
+  }
+
+  finishing = true;
+  byId("answer-fieldset").disabled = true;
+  byId("next").disabled = true;
+  byId("prev").disabled = true;
+  const current = session;
+  try {
+    const answers = await RecordCrypto.encrypt({
+      code: current.code, pre: current.pre, post: current.post, completedAt: new Date().toISOString(),
+    }, await getAdminKey());
+    current.receipt = "SI1:" + current.registration + ":" + answers;
+    current.postFinished = true;
+    saveSession();
+    go("hasil", { replace: true });
+  } catch {
+    byId("quiz-error").textContent = "Kode belum berhasil dibuat. Tekan Selesaikan Posttest untuk mencoba lagi.";
+  } finally {
+    finishing = false;
+    byId("answer-fieldset").disabled = false;
+    byId("next").disabled = false;
+    byId("prev").disabled = position === 0;
+  }
 });
 byId("prev").addEventListener("click", () => {
   position -= 1;
@@ -408,25 +430,23 @@ function followHash() {
 }
 window.addEventListener("hashchange", followHash);
 
-byId("save-results").addEventListener("click", () => {
-  const pre = score(session.pre);
-  const post = score(session.post);
-  const questionColumns = questions.flatMap((_, index) => [`pre_soal_${index + 1}`, `post_soal_${index + 1}`]);
-  const itemScores = questions.flatMap(({ answer }, index) => [
-    Number(session.pre[index] === answer), Number(session.post[index] === answer),
-  ]);
-  const rows = [
-    ["kode_sesi", "skor_pretest", "skor_posttest", "selisih", "kategori_pretest", "kategori_posttest", ...questionColumns, "versi_alur"],
-    [session.code, pre, post, post - pre, category(pre), category(post), ...itemScores, session.version],
-  ];
-  const blob = new Blob([rows.map((row) => row.join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `senyum-ibu-${session.code}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+byId("copy-receipt").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(session.receipt);
+    byId("receipt-status").textContent = "Kode disalin. Kirim atau tempelkan kode tersebut kepada admin.";
+  } catch {
+    byId("receipt-code").select();
+    byId("receipt-status").textContent = "Kode dipilih. Gunakan fungsi salin di perangkat Ibu.";
+  }
 });
+byId("share-receipt").addEventListener("click", async () => {
+  try {
+    await navigator.share({ title: "Kode pengiriman Senyum Ibu", text: session.receipt });
+  } catch (error) {
+    if (error.name !== "AbortError") byId("receipt-status").textContent = "Gunakan tombol Salin Kode untuk Admin.";
+  }
+});
+
 byId("reset-open").addEventListener("click", () => byId("reset-dialog").showModal());
 byId("reset-dialog").addEventListener("close", () => {
   if (byId("reset-dialog").returnValue !== "reset") return;
@@ -437,86 +457,7 @@ byId("reset-dialog").addEventListener("close", () => {
   for (const choice of document.querySelectorAll("[data-practice]")) choice.setAttribute("aria-pressed", "false");
   byId("practice-feedback").textContent = "";
   byId("education-video").load();
-  go("pretest", { replace: true });
-});
-
-let shareAddress = "";
-const shareDialog = byId("share-dialog");
-const shareInput = byId("share-url");
-
-function validShareUrl(value) {
-  const url = new URL(value);
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Gunakan alamat situs HTTP atau HTTPS yang bisa dibuka peserta.");
-  if (/^(localhost|.*\.localhost|0\.0\.0\.0|127(?:\.\d+){3}|\[::1\])$/i.test(url.hostname)) {
-    throw new Error("Alamat lokal ini hanya terbuka di perangkat yang menjalankan situs. Masukkan alamat yang bisa dibuka dari ponsel peserta.");
-  }
-  return url.href;
-}
-
-function createQr() {
-  byId("qr-output").hidden = true;
-  byId("share-error").textContent = "";
-  byId("copy-status").textContent = "";
-  if (!shareInput.value.trim()) return;
-  try {
-    const pretestUrl = new URL(validShareUrl(shareInput.value.trim()));
-    pretestUrl.hash = "pretest";
-    shareAddress = pretestUrl.href;
-    if (shareAddress.length > 900) throw new Error("Alamat terlalu panjang. Gunakan tautan situs yang lebih pendek.");
-    const code = qrcode(0, "M");
-    code.addData(shareAddress);
-    code.make();
-    const margin = 4;
-    const scale = 10;
-    const count = code.getModuleCount();
-    const canvas = byId("qr-canvas");
-    canvas.width = canvas.height = (count + margin * 2) * scale;
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#122a22";
-    for (let row = 0; row < count; row += 1) {
-      for (let column = 0; column < count; column += 1) {
-        if (code.isDark(row, column)) context.fillRect((column + margin) * scale, (row + margin) * scale, scale, scale);
-      }
-    }
-    byId("download-qr").href = canvas.toDataURL("image/png");
-    byId("qr-output").hidden = false;
-  } catch (error) {
-    byId("share-error").textContent = error instanceof TypeError ? "Alamat situs belum valid." : (error.message || "QR Code belum bisa dibuat. Periksa alamat situs.");
-  }
-}
-
-for (const button of document.querySelectorAll(".qr-open")) {
-  button.addEventListener("click", () => {
-    if (!shareInput.value) {
-      const current = new URL(window.location.href);
-      current.hash = "";
-      current.search = "";
-      try { shareInput.value = validShareUrl(current.href); } catch { /* Enter the participant URL manually. */ }
-    }
-    createQr();
-    shareDialog.showModal();
-    shareInput.focus();
-  });
-}
-
-byId("share-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  createQr();
-});
-shareInput.addEventListener("input", () => {
-  byId("qr-output").hidden = true;
-  byId("share-error").textContent = "";
-});
-byId("copy-url").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(shareAddress);
-    byId("copy-status").textContent = "Tautan sudah disalin.";
-  } catch {
-    shareInput.select();
-    byId("copy-status").textContent = "Alamat dipilih. Gunakan fungsi salin di perangkat Ibu.";
-  }
+  go("daftar", { replace: true });
 });
 
 saveSession();

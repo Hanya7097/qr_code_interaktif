@@ -228,3 +228,16 @@ dialog p { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
   #home { padding-bottom: 32px; }
   .learning-panel .lesson-next .button { white-space: normal; }
 }
+
+.top-inner { grid-template-columns: 1fr auto; }
+.registration-form, .receipt { display: grid; gap: 9px; margin-top: 16px; }
+.registration-form input:not([type="checkbox"]), .receipt textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid #cbdad0; border-radius: 9px; background: white; color: var(--ink); font: inherit;
+}
+.registration-form > label:not(.consent-label), .receipt > label { font-weight: 750; margin-top: 3px; }
+.registration-form .field-note { font-size: 13px; color: var(--muted); }
+.registration-form .consent-label { display: flex; align-items: start; gap: 8px; font-size: 13px; padding: 8px 0; }
+.consent-label input { margin-top: 4px; accent-color: var(--green); }
+.registration-form .button { justify-self: start; white-space: normal; }
+.receipt textarea { font-size: 13px; resize: vertical; overflow-wrap: anywhere; }
+@media (max-width: 670px) { .top-inner { grid-template-columns: 1fr; } }

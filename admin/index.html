@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Senyum Ibu · Admin</title>
+  <style>
+    :root { color: #18362a; background: #f2f6f0; font: 16px/1.55 system-ui, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { max-width: 1030px; margin: auto; padding: 25px 16px 50px; }
+    h1, h2, p { margin: 0 0 8px; }
+    h1 { letter-spacing: -.045em; font-size: clamp(28px, 7vw, 42px); }
+    h2 { font-size: 20px; }
+    .muted { color: #51675b; font-size: 14px; }
+    .panel { border: 1px solid #dae4db; border-radius: 14px; background: white; padding: 18px; margin-top: 14px; }
+    .form { display: grid; gap: 9px; margin: 12px 0 4px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; }
+    label { font-weight: 700; }
+    input, textarea, button, a.button { font: inherit; }
+    input, textarea { width: 100%; padding: 8px 10px; border: 1px solid #b8cbbf; border-radius: 8px; background: white; color: inherit; }
+    textarea { min-height: 84px; resize: vertical; }
+    button, a.button { width: fit-content; border: 1px solid #175741; border-radius: 8px; padding: 8px 12px; background: #175741; color: white; font-weight: 700; text-decoration: none; cursor: pointer; }
+    button.secondary { color: #175741; background: white; border-color: #b8cbbf; }
+    button:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 3px solid #4b8c71; outline-offset: 3px; }
+    canvas { width: min(300px, 100%); height: auto; image-rendering: pixelated; display: block; margin: 12px 0; }
+    .table { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #e1e9e1; }
+    th { background: #edf4ed; font-size: 13px; }
+    .error:not(:empty) { color: #982d37; }
+    .status { margin: 8px 0 0; }
+    .status:empty { display: none; }
+    @media (min-width: 700px) { .two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Admin Senyum Ibu</h1>
+    <p class="muted">Buat QR pendaftaran dan buka kode pengiriman terenkripsi dari peserta.</p>
+    <p id="unsupported" class="panel error" hidden>Buka halaman ini sebagai file di perangkat admin atau dari localhost pada browser yang mendukung enkripsi.</p>
+    <section class="panel" id="access">
+      <h2 id="access-title">Buat akses admin</h2>
+      <form class="form" id="access-form" autocomplete="off">
+        <label for="password">Kata sandi admin</label>
+        <input id="password" type="password" required autocomplete="off">
+        <p class="muted" id="access-help">Gunakan kata sandi yang kuat. Simpan cadangan agar respons lama tetap bisa dibuka.</p>
+        <button id="access-submit" type="submit">Buat akses</button>
+      </form>
+      <label for="restore-file">Atau pulihkan cadangan admin</label>
+      <input id="restore-file" type="file" accept=".json,application/json">
+      <p id="access-status" class="status error" role="status"></p>
+    </section>
+    <div id="dashboard" hidden>
+      <div class="actions">
+        <button id="backup" class="secondary">Unduh Cadangan Admin</button>
+        <button id="lock" class="secondary">Kunci Panel</button>
+      </div>
+      <p id="backup-status" class="status" role="status"></p>
+      <div class="two-column">
+        <section class="panel">
+          <h2>QR pendaftaran</h2>
+          <form class="form" id="qr-form">
+            <label for="site-url">Alamat website peserta</label>
+            <input id="site-url" type="url" value="https://hanya7097.github.io/qr_code_interaktif/" required>
+            <button type="submit">Buat QR</button>
+          </form>
+          <p id="qr-status" class="status error" role="status"></p>
+          <div id="qr-output" hidden>
+            <canvas id="qr" role="img" aria-label="QR pendaftaran Senyum Ibu"></canvas>
+            <div class="actions">
+              <a id="download-qr" class="button" download="QR-Pendaftaran-Senyum-Ibu.png">Unduh QR</a>
+              <button id="copy-link" class="secondary">Salin tautan</button>
+            </div>
+            <label for="participant-link">Tautan pendaftaran</label>
+            <input id="participant-link" readonly>
+            <p id="copy-link-status" class="status" role="status"></p>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Terima kode peserta</h2>
+          <form class="form" id="response-form">
+            <label for="response-code">Tempel kode pengiriman</label>
+            <textarea id="response-code" spellcheck="false" required maxlength="20000"></textarea>
+            <p class="muted">Tempel satu kode per baris. Hasil disimpan dalam bentuk terenkripsi pada perangkat ini.</p>
+            <button id="import-response" type="submit">Buka dan Simpan Hasil</button>
+          </form>
+          <p id="response-status" class="status" role="status"></p>
+        </section>
+      </div>
+      <section class="panel">
+        <h2>Rekap peserta</h2>
+        <p id="row-count" class="muted"></p>
+        <div class="table">
+          <table>
+            <thead><tr><th>Kode sesi</th><th>Nama</th><th>Usia kandungan</th><th>Pretest</th><th>Posttest</th><th>Selisih</th></tr></thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+        <div class="actions"><button id="download-results" disabled>Unduh Hasil (CSV)</button></div>
+      </section>
+    </div>
+  </main>
+  <!-- STANDALONE_SCRIPTS -->
+</body>
+</html>

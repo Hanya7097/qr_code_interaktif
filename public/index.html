@@ -7,7 +7,7 @@
   <meta name="description" content="Media edukasi kesehatan gigi dan mulut untuk ibu hamil di Puskesmas Bingin Teluk.">
   <title>Senyum Ibu | Edukasi Kesehatan Gigi Ibu Hamil</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="assets/qrcode.js" defer></script>
+  <script src="assets/record-crypto.js" defer></script>
   <script src="content.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -24,7 +24,7 @@
         <a href="#alur">Alur Belajar</a>
         <a href="#materi">Materi</a>
       </nav>
-      <button class="button outline qr-open"><i class="ti ti-qrcode" aria-hidden="true"></i> <span>QR Code</span></button>
+
     </div>
   </header>
 
@@ -36,7 +36,7 @@
           <h1 id="hero-title">Senyum sehat,<br><em>ibu bahagia.</em></h1>
           <p class="hero-description">Pelajari cara merawat gigi dan mulut selama kehamilan lewat video, materi interaktif, dan kuis singkat.</p>
           <div class="hero-actions">
-            <button class="button primary" id="start"><i class="ti ti-player-play" aria-hidden="true"></i> <span>Mulai Pretest</span> <i class="ti ti-arrow-right action-arrow" aria-hidden="true"></i></button>
+            <button class="button primary" id="start"><i class="ti ti-player-play" aria-hidden="true"></i> <span>Daftar Sekarang</span> <i class="ti ti-arrow-right action-arrow" aria-hidden="true"></i></button>
             <a class="button secondary" href="#alur">Lihat Alur Belajar</a>
           </div>
           <p class="hero-note"><i class="ti ti-clock" aria-hidden="true"></i> Sekitar 10–15 menit <span aria-hidden="true"></span> <i class="ti ti-device-mobile" aria-hidden="true"></i> Bisa diikuti dari ponsel</p>
@@ -57,7 +57,7 @@
           <article class="step">
             <div class="step-top"><span class="tile-icon sage"><i class="ti ti-clipboard-list" aria-hidden="true"></i></span><span class="step-number">LANGKAH 1</span></div>
             <h3>Pretest</h3>
-            <p>Jawab 10 pertanyaan untuk mengetahui pemahaman awal Ibu.</p>
+            <p>Daftar lalu jawab 10 pertanyaan tentang pengetahuan awal Ibu.</p>
             <button class="text-link" id="pre-link">Mulai pretest <i class="ti ti-arrow-right" aria-hidden="true"></i></button>
           </article>
           <article class="step">
@@ -69,13 +69,33 @@
           <article class="step">
             <div class="step-top"><span class="tile-icon rose"><i class="ti ti-circle-check" aria-hidden="true"></i></span><span class="step-number">LANGKAH 3</span></div>
             <h3>Posttest</h3>
-            <p>Jawab kembali 10 pertanyaan dan bandingkan hasilnya.</p>
+            <p>Jawab kembali 10 pertanyaan dan serahkan kode pengiriman kepada admin.</p>
             <button class="text-link" id="post-link" disabled>Posttest <i class="ti ti-lock" aria-hidden="true"></i></button>
           </article>
         </div>
       </section>
 
     </div>
+
+    <section class="screen" id="registration" hidden aria-labelledby="registration-title">
+      <button class="text-link back" data-home><i class="ti ti-arrow-left" aria-hidden="true"></i> Kembali ke beranda</button>
+      <div class="panel">
+        <span class="tile-icon sage"><i class="ti ti-clipboard-list" aria-hidden="true"></i></span>
+        <h1 id="registration-title" tabindex="-1">Pendaftaran</h1>
+        <p class="quiz-intro">Isi nama dan usia kandungan untuk mengikuti kegiatan Senyum Ibu.</p>
+        <p id="registration-unavailable" class="study-note" hidden></p>
+        <form id="registration-form" class="registration-form" autocomplete="off">
+          <label for="participant-name">Nama</label>
+          <input id="participant-name" name="participant-name" required type="text" maxlength="100" autocomplete="off" placeholder="Nama lengkap">
+          <label for="gestational-weeks">Usia kandungan (minggu)</label>
+          <input id="gestational-weeks" name="gestational-weeks" required type="number" inputmode="numeric" min="1" max="45" step="1" placeholder="Contoh 24">
+          <p class="field-note" id="registration-note">Nama dan usia kandungan dienkripsi. Hanya admin pemilik QR yang dapat membukanya bersama hasil tes.</p>
+          <label class="consent-label"><input type="checkbox" id="consent" required><span>Saya sudah mendapat penjelasan dari peneliti dan bersedia mengikuti kegiatan ini.</span></label>
+          <p id="registration-error" class="error" role="alert"></p>
+          <button id="register" class="button primary" type="submit">Daftar dan Mulai Pretest <i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+        </form>
+      </div>
+    </section>
 
     <section class="screen education-screen" id="intervention" hidden aria-labelledby="lesson-title">
       <button class="text-link back" data-home><i class="ti ti-arrow-left" aria-hidden="true"></i> Kembali ke beranda</button>
@@ -149,10 +169,6 @@
         <div class="progress-label"><span id="progress-text"></span><span id="answer-count"></span></div>
         <progress id="quiz-progress" max="10" value="1" aria-label="Posisi soal"></progress>
         <form id="quiz-form">
-          <div class="study-note" id="study-note" hidden>
-            <p>Kegiatan ini mengukur pengetahuan Ibu sebelum dan sesudah edukasi. Jawaban dipasangkan dengan kode sesi di perangkat ini.</p>
-            <label><input type="checkbox" id="consent"> <span>Saya sudah mendapat penjelasan dari peneliti dan bersedia melanjutkan.</span></label>
-          </div>
           <fieldset id="answer-fieldset"><legend id="question" tabindex="-1"></legend><div id="choices"></div></fieldset>
           <p id="quiz-error" class="error" role="alert"></p>
           <div class="quiz-actions">
@@ -167,16 +183,18 @@
       <button class="text-link back" data-home><i class="ti ti-arrow-left" aria-hidden="true"></i> Kembali ke beranda</button>
       <div class="panel">
         <span class="tile-icon sage"><i class="ti ti-circle-check" aria-hidden="true"></i></span>
-        <h1 id="result-title" tabindex="-1"></h1>
-        <p id="result-intro"></p>
-        <div class="scores" id="scores"></div>
-        <p id="score-change"></p>
-        <p id="session-code"></p>
-        <div class="result-actions">
-          <button id="save-results" class="button primary">Unduh Hasil (CSV) <i class="ti ti-download" aria-hidden="true"></i></button>
-          <button id="reset-open" class="button outline">Mulai Sesi Baru</button>
+        <h1 id="result-title" tabindex="-1">Kegiatan selesai</h1>
+        <p class="quiz-intro">Salin kode pengiriman berikut dan serahkan kepada admin. Kode ini hanya dapat dibuka oleh admin pemilik QR.</p>
+        <div class="receipt">
+          <label for="receipt-code">Kode pengiriman</label>
+          <textarea id="receipt-code" rows="3" readonly spellcheck="false"></textarea>
+          <div class="result-actions">
+            <button id="copy-receipt" class="button primary">Salin Kode untuk Admin</button>
+            <button id="share-receipt" class="button outline" hidden>Bagikan kode</button>
+          </div>
+          <p id="receipt-status" class="status-line" role="status"></p>
         </div>
-        <p class="storage-note"><i class="ti ti-device-mobile" aria-hidden="true"></i> Jawaban disimpan di browser ini dan dapat diunduh setelah posttest.</p>
+        <button id="reset-open" class="text-link lesson-back">Mulai sesi peserta baru</button>
       </div>
     </section>
   </main>
@@ -184,30 +202,12 @@
   <footer class="footer">
     <div class="shell footer-inner">
       <div><strong>Senyum Ibu</strong><p>Media edukasi kesehatan gigi dan mulut ibu hamil · Puskesmas Bingin Teluk</p></div>
-      <button class="text-link qr-open"><i class="ti ti-qrcode" aria-hidden="true"></i> Bagikan akses</button>
     </div>
   </footer>
 
-  <dialog id="share-dialog" aria-labelledby="share-title">
-    <form method="dialog"><button class="icon-button" aria-label="Tutup"><i class="ti ti-x" aria-hidden="true"></i></button></form>
-    <span class="tile-icon sage"><i class="ti ti-qrcode" aria-hidden="true"></i></span>
-    <h2 id="share-title">Bagikan melalui QR Code</h2>
-    <p>Masukkan alamat situs yang dapat dibuka peserta. QR akan langsung membuka halaman pretest.</p>
-    <form id="share-form">
-      <label for="share-url">Alamat situs</label>
-      <div class="share-field"><input id="share-url" type="url" required placeholder="https://…"><button class="button primary" type="submit">Buat QR</button></div>
-    </form>
-    <p class="error" id="share-error" role="alert"></p>
-    <div id="qr-output" hidden>
-      <canvas id="qr-canvas" role="img" aria-label="QR Code untuk membuka pretest"></canvas>
-      <div class="share-actions"><button class="button outline" id="copy-url">Salin tautan</button><a class="button primary" id="download-qr" download="qr-pretest-senyum-ibu.png">Unduh QR</a></div>
-      <p id="copy-status" class="status-line" role="status"></p>
-    </div>
-  </dialog>
-
   <dialog id="reset-dialog" aria-labelledby="reset-title">
     <h2 id="reset-title">Mulai sesi baru?</h2>
-    <p>Sesi ini akan dihapus dari browser. Unduh hasilnya terlebih dahulu jika masih diperlukan.</p>
+    <p>Sesi ini akan dihapus dari browser. Pastikan kode pengiriman sudah diserahkan kepada admin.</p>
     <form method="dialog" class="share-actions"><button value="cancel" class="button outline">Batal</button><button id="reset-confirm" value="reset" class="button primary">Mulai sesi baru</button></form>
   </dialog>
   <noscript><p class="noscript">Aktifkan JavaScript di browser untuk mengikuti pretest, materi, dan posttest.</p></noscript>
